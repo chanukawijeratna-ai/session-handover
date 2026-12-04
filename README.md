@@ -4,7 +4,9 @@
 
 A Claude Code plugin for the moment a session has gone on too long. Instead of compacting, you start a fresh session and hand the work across. The old session writes down what matters, saves lasting facts to project memory and messages the new session. The new one picks up from there and can still ask the old one questions.
 
-**Contents:** [Why not compact](#why-not-compact) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Pickup modes](#pickup-modes) · [Filling gaps](#how-the-new-session-fills-gaps) · [Setup](#check-your-setup) · [Install](#install) · [Tips](#tips) · [Files](#what-it-writes) · [Limits](#limits) · [FAQ](#faq)
+> **Status: early (0.1.0).** Each part has been tried on its own, but a full handover between two live sessions has not yet been tested end to end. If something breaks, please [open an issue](https://github.com/chanukawijeratna-ai/session-handover/issues) with what you ran and what happened.
+
+**Contents:** [Why not compact](#why-not-compact) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Pickup modes](#pickup-modes) · [Filling gaps](#how-the-new-session-fills-gaps) · [Setup](#check-your-setup) · [Install](#install) · [Tips](#tips) · [Files](#what-it-writes) · [Limits](#limits) · [FAQ](#faq) · [License](#license)
 
 ## Why not compact
 
@@ -120,8 +122,6 @@ A session that hits a permission prompt waits until someone answers it.
 
 ## Install
 
-The repository is private for now, so your machine needs GitHub access to it, for example through `gh auth login`.
-
 ```sh
 claude plugin marketplace add chanukawijeratna-ai/session-handover
 claude plugin install session-handover@session-handover
@@ -221,3 +221,7 @@ node docs/images/build.js     # redraw the README images
 ```
 
 The images are hand-written SVG with a light grain texture and gentle motion. They stand still for anyone whose system asks for reduced motion. Design decisions are recorded in [docs/decisions](docs/decisions/).
+
+## License
+
+[MIT](LICENSE)
