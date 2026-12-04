@@ -1,108 +1,223 @@
-# session-handover
+<p align="center">
+  <img src="docs/images/hero.svg" alt="session-handover: hand a long Claude Code session's work to a fresh one, without compacting it away" width="100%">
+</p>
 
-A Claude Code plugin that hands a long session's work to a fresh session, instead of compacting.
+A Claude Code plugin for the moment a session has gone on too long. Instead of compacting, you start a fresh session and hand the work across. The old session writes down what matters, saves lasting facts to project memory and messages the new session. The new one picks up from there and can still ask the old one questions.
 
-Compaction squeezes the old conversation into a summary and can drop details that matter. This plugin starts a clean session instead. The old session writes down what matters, saves lasting facts to project memory and sends the new session a handover. The new session can then ask the old one questions, or search its thread, to fill any gaps.
+**Contents:** [Why not compact](#why-not-compact) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Pickup modes](#pickup-modes) · [Filling gaps](#how-the-new-session-fills-gaps) · [Setup](#check-your-setup) · [Install](#install) · [Tips](#tips) · [Files](#what-it-writes) · [Limits](#limits) · [FAQ](#faq)
+
+## Why not compact
+
+Compaction squeezes the conversation into a summary that Claude writes for itself. You don't choose what survives, and small decisions ("we ruled out Redis because…") are the first to go.
+
+| | `/compact` | session-handover |
+| --- | --- | --- |
+| **What carries over** | A summary Claude writes for itself | A handover document, memory updates and the full old thread |
+| **Lost details** | Gone | Still reachable: the new session can ask the old one or search its thread |
+| **Lasting facts** | Stay in the summary only | Saved to project memory for every future session |
+| **When it happens** | When the context fills up | When you decide, at a point you agree with Claude |
+| **Context afterwards** | Still carries the summary | Clean |
+
+## Quick start
+
+**1. Open a new session** in the same project folder and start a pickup mode. It shows a key and waits.
+
+<p align="center">
+  <img src="docs/images/ui-pickup.svg" alt="The new session shows its key, the retire command to paste, and a setup check" width="100%">
+</p>
+
+**2. In the old session, run the line it gave you.** The old session asks when to hand over and names its real work in the options, so you know exactly where it will stop.
+
+<p align="center">
+  <img src="docs/images/ui-retire.svg" alt="The old session asks when to hand over: at the next checkpoint, now, when the task is done, or at a clock time" width="100%">
+</p>
+
+**3. Leave it.** At the agreed moment the old session hands over, the new session confirms and carries on. You don't need to stay.
 
 ## How it works
 
-1. **Start the new session** in the same project folder and run one of the pickup skills. It shows a key (its session ID) and waits.
-2. **In the old session, run** `/session-handover:retire <key>`. If it is busy, you agree together when to hand over: now, at the next checkpoint, when the current task is done, or at a clock time.
-3. **At that point, the old session:**
-   - updates the project's auto-memory with lasting facts
-   - writes `.claude/handovers/<date>-<id>.md`
-   - messages the new session.
-4. **The new session** replies "received", reads the handover, fills gaps in the way its mode allows, and carries on.
-5. **The old session stays open as a consultant.** It answers the new session's questions, does no other work and never asks you anything. Close it when you are happy with the new session.
+<p align="center">
+  <img src="docs/images/flow.svg" alt="Sequence of a handover between you, the retiring session and the pickup session" width="100%">
+</p>
 
-If the old session has already closed, the new session can still search its transcript. For "why did we do X" questions, it can also briefly revive the old conversation headless, which costs tokens.
+1. **You start the pickup session.** It shows its key (its session ID) and checks that a message from another session can reach it.
+2. **You run retire in the old session** with that key. The old session finds the new one and checks that both sessions work in the same folder.
+3. **You agree on timing together:** now, at the next checkpoint, when the current task is done, at a clock time, or anything else you suggest. From here on, nobody asks you anything.
+4. **At that moment, the old session wraps up.** It finishes the agreed piece, saves lasting facts to auto-memory and writes `.claude/handovers/<date>-<id>.md`.
+5. **It sends one message** to the new session. The message names the handover document, the next action and where the old transcript lives.
+6. **The new session replies "received".** If no reply comes, the old session tells you and gives you the document's path, so you can paste it in by hand.
+7. **The old session becomes a consultant.** It does no more project work and answers the new session's questions. It never asks you anything.
 
 ## Pickup modes
 
-| Skill | Reads the old thread | Asks you questions | Use when |
-|---|---|---|---|
-| `/session-handover:pickup-quick` | No | No | The work is simple or the handover is enough. It starts at once. |
-| `/session-handover:pickup-auto` | Yes | **Never** | You will be away. It fills gaps itself and makes safe, reversible choices, which it logs. |
-| `/session-handover:pickup-assisted` | Yes | Only if gaps remain | You are around. It asks once, at most four questions. |
+<p align="center">
+  <img src="docs/images/modes.svg" alt="Pickup modes: quick reads no thread and never asks, auto reads the thread and never asks, assisted reads the thread and asks only if gaps remain" width="100%">
+</p>
 
-No mode does anything destructive or irreversible without you, such as deleting data, force-pushing or publishing. Those are left as open items.
+| Command | Reads the old thread | Asks you | Pick it when |
+| --- | --- | --- | --- |
+| `/session-handover:pickup-quick` | No | No | The work is simple and the handover document covers it. It starts at once. |
+| `/session-handover:pickup-auto` | Yes | **Never** | You are leaving. It fills gaps itself, takes the safe choice when unsure and logs every choice for you. |
+| `/session-handover:pickup-assisted` | Yes | Only if gaps remain | You are at the keyboard. It asks once, four questions at most, and skips asking if nothing is unclear. |
 
-## Install
+No mode deletes data, force-pushes, publishes or sends anything off your machine without you. Each one leaves those actions as open items.
 
-The repository is private for now, so your machine needs GitHub access to it, for example through `gh auth login`.
+## How the new session fills gaps
 
-```
-claude plugin marketplace add chanukawijeratna-ai/session-handover
-claude plugin install session-handover@session-handover
-```
+<p align="center">
+  <img src="docs/images/gap-ladder.svg" alt="Gap filling order: handover and memory, ask the old session, search the old thread, revive the old session, then ask you" width="100%">
+</p>
 
-To work on the plugin itself, load it from a local copy instead:
+The new session starts with the cheapest source and climbs only when a gap still matters:
 
-```
-claude --plugin-dir path/to/session-handover
-```
+1. **The handover document and memory.** Every mode reads these, and quick mode stops here.
+2. **Ask the old session**, if it is still open. Its context is already loaded, so the answer costs little.
+3. **Search the old thread** with `scripts/thread.js`. The script prints your messages, Claude's replies, your answers to questions and anything you typed while Claude worked. It leaves out tool output.
+4. **Revive the old session** if it has closed and the question needs its judgement ("why did we pick X?"). The new session runs a headless, read-only copy of the old conversation from its folder. The old transcript stays untouched, but the copy reloads the whole context, so the new session puts every question into one call.
+5. **Ask you.** Assisted mode only, once.
 
-## Check your setup first
+## Check your setup
 
-The handover is a message between two running sessions. Check these points before you rely on it, especially before you leave a handover to run while you are away.
+The handover travels as a message between two running sessions. Check these points before you leave a handover to run unattended.
 
-**1. Claude Code version.** You need 2.1.234 or later on Windows, or 2.1.224 or later on macOS, Linux and WSL2. Run `claude --version`.
+- [ ] **Claude Code 2.1.234 or later on Windows**, or 2.1.224 or later on macOS, Linux and WSL2. Run `claude --version`.
+- [ ] **Both sessions in the same project folder.** Auto-memory and transcripts live per folder.
+- [ ] **Messages can get through** (see below).
+- [ ] **Permission modes fit your plan** (see below).
+- [ ] **Auto-memory is on.** If `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` is set, lasting facts go into the handover document only.
+- [ ] **Both sessions stay open and the machine stays awake** until the new session confirms.
 
-**2. Permission modes.** A session waiting on a permission prompt stops until you answer it.
+### Messages getting through
 
-| Situation | Mode needed |
-|---|---|
-| `pickup-auto` while you are away | Auto or bypass permissions in the **new** session |
-| Retiring later ("at the next checkpoint", "at 2am") while you are away | Auto or bypass permissions in the **old** session as well |
-| `pickup-assisted`, or you are at the keyboard | Any mode |
+<p align="center">
+  <img src="docs/images/delivery.svg" alt="Delivered when both sessions use the same kind of permission mode, held for approval otherwise, unless crossSessionInbound is set to accept" width="100%">
+</p>
 
-`pickup-auto` is not practical without auto or bypass permissions: its first permission prompt would stall it for as long as you are away.
+By default, Claude Code holds a message from another session for your approval when the two sessions run in different kinds of permission mode. The approval dialog closes after five minutes and drops the message. You have two ways to avoid that:
 
-**3. Message delivery.** By default, Claude Code holds a message from another session for your approval when the two sessions are in different kinds of mode. The approval dialog expires after five minutes and the message is dropped. Choose one of these:
-
-- Run both sessions in the same kind of mode: both in bypass permissions, or both in a prompting mode (default, acceptEdits or auto).
-- Or accept messages from local sessions in your **user** settings, `~/.claude/settings.json`:
+- **Run both sessions in the same kind of mode.** Both in bypass permissions, or both in a prompting mode (default, acceptEdits or auto).
+- **Or accept local messages** in your user settings, `~/.claude/settings.json`:
 
   ```json
   { "crossSessionInbound": "accept" }
   ```
 
-  Put this in user settings, not project settings. The documentation only promises that project settings can make delivery stricter, not looser. A message from another session can never approve a permission or run a slash command, so accepting them is safe for this use.
+  Use user settings, not project settings: the documentation only promises that project settings can make delivery stricter. A message from another session can't approve a permission or run a slash command, so accepting is safe here.
 
-The pickup skills check this setting and warn you, but they do not change it.
+The pickup skills read this setting and warn you. They never change it.
 
-**4. Same folder.** Start the new session in the same project folder as the old one. Auto-memory and transcripts are kept per folder, and reviving the old session only works from its folder.
+### Permission modes
 
-**5. Auto-memory on.** If `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` is set, lasting facts are written only into the handover document.
+A session that hits a permission prompt waits until someone answers it.
 
-**6. Keep things running.** Both sessions must stay open, and the machine must stay awake, until the handover is confirmed. A clock-time retire uses a scheduled job that exists only while the old session is open.
+| You plan to | The new session needs | The old session needs |
+| --- | --- | --- |
+| Stay at the keyboard | Any mode | Any mode |
+| Leave after starting `pickup-auto` | **Auto** or **bypass permissions** | Any mode |
+| Leave before the old session hands over ("at the next checkpoint", "at 2am") | **Auto** or **bypass permissions** | **Auto** or **bypass permissions** |
 
-## Using it well
+`pickup-auto` only works unattended in auto or bypass-permissions mode. In any other mode, its first permission prompt stalls it until you come back.
 
-- **Retire when the session starts to slip,** not at a fixed size. Signs include forgetting earlier decisions, repeating work, or having been compacted once or twice already.
-- **Choose the mode by where you will be.** Use assisted if you are present and auto if you are leaving. Use quick when the handover document is clearly enough.
-- **When you come back after an auto pickup,** read "Decisions made after pickup" in the handover document. Every choice made without you is listed there with its reason.
-- **Keep the old session open for a while.** Asking it questions is cheap, because its context is already loaded. Reviving it after it has closed reloads everything.
-- **Name your sessions** with `/rename` if you run many at once. This makes them easier to tell apart in `/peers`.
+## Install
+
+The repository is private for now, so your machine needs GitHub access to it, for example through `gh auth login`.
+
+```sh
+claude plugin marketplace add chanukawijeratna-ai/session-handover
+claude plugin install session-handover@session-handover
+```
+
+This installs it for your user, so every project gets the four commands. Sessions that are already open pick it up after `/reload-plugins`.
+
+**Update** after a new version comes out:
+
+```sh
+claude plugin marketplace update session-handover
+claude plugin update session-handover@session-handover
+```
+
+**Try a local copy** without installing:
+
+```sh
+claude --plugin-dir path/to/session-handover
+```
+
+**Remove** it with `claude plugin uninstall session-handover@session-handover`.
+
+## Tips
+
+- **Retire when the session starts to slip,** not at a fixed size. Watch for it forgetting earlier decisions, repeating work or having compacted once or twice already.
+- **Pick the mode by where you will be.** Assisted if you're around, auto if you're leaving, quick when the document clearly covers the work.
+- **After an auto pickup, read "Decisions made after pickup"** in the handover document. Each choice made without you sits there with its reason.
+- **Keep the old session open for a while.** Asking it costs little. Reviving it after you close it costs a full reload.
+- **Name sessions with `/rename`** when you run several at once, so you can tell them apart in `/peers`.
 
 ## What it writes
 
-- `.claude/handovers/<YYYY-MM-DD-HHMM>-<session>.md` in your project. The retire skill adds `.claude/handovers/` to `.gitignore` in git repositories.
-- Updates to the project's auto-memory in `~/.claude/projects/<project>/memory/`.
-- Nothing else. It does not change your settings.
+| Where | What |
+| --- | --- |
+| `.claude/handovers/<YYYY-MM-DD-HHMM>-<id>.md` | The handover document. Retire adds `.claude/handovers/` to `.gitignore` in git repositories. |
+| `~/.claude/projects/<project>/memory/` | Lasting facts for every future session: your preferences, decisions and their reasons, gotchas. |
+
+Nothing else. The plugin never changes your settings.
+
+### Inside the handover document
+
+| Section | What it holds |
+| --- | --- |
+| Goal | What you want in the end, and why |
+| State right now | Done, in progress, not started, test results |
+| Next action | The exact first step for the new session |
+| Decisions and why | Every choice made so far, including your corrections |
+| Tried and ruled out | Dead ends, so nobody retries them |
+| Gotchas | Traps in the code, tools or environment |
+| Running processes | Servers, windows and jobs the old session started, with PIDs |
+| Files that matter | Key paths |
+| Memory files updated | Which memory files the new session must re-read |
+| Limits | Actions you denied. A handover never grants permissions. |
+| Open questions | What the old session didn't know |
+| Decisions made after pickup | Filled in by the new session as it works |
 
 ## Limits
 
-- **Transcripts.** Their format is internal to Claude Code and changes between versions. `scripts/thread.js` skips anything it does not recognise, but a future version could hide content from it.
-- **Transcript retention.** Claude Code deletes transcripts after 30 days by default (`cleanupPeriodDays`).
-- **Finding the pickup session.** The retire skill finds it through `~/.claude/sessions/`, which is also internal to Claude Code.
-- **Cost of reviving.** Reviving a closed session reloads its whole context. The pickup skills batch questions into a single revive for this reason.
+- **Transcript format.** Claude Code keeps transcripts in an internal format that changes between versions. `thread.js` skips anything it doesn't recognise, but a future version could hide content from it.
+- **Transcript lifetime.** Claude Code deletes transcripts after 30 days by default (`cleanupPeriodDays`).
+- **Finding the new session.** Retire looks the key up in `~/.claude/sessions/`, which is also internal to Claude Code.
+- **Reviving costs tokens.** A revive reloads the old session's whole context, and it only works from the old session's folder.
+- **Clock-time retires** use a scheduled job that lives inside the old session. If you close that session, the job goes with it.
+
+## FAQ
+
+**Can Claude retire or pick up on its own?**
+No. All four commands are manual only, so Claude can't start one by itself.
+
+**What if I close the old session too early?**
+The new session can still search its thread and revive it for questions, as long as the transcript exists.
+
+**Does the new session get my permissions?**
+No. Each session keeps its own permission settings. The handover lists actions you denied, and the new session treats them as off-limits.
+
+**Can I hand over to a session in another folder?**
+Retire warns you and asks first. Memory, transcripts and reviving all work per folder, so the same folder works best.
+
+## Project layout
+
+```
+.claude-plugin/       plugin.json and marketplace.json
+skills/retire/        retire skill and the handover template
+skills/pickup-*/      the three pickup modes
+shared/pickup.md      steps the pickup modes share
+scripts/thread.js     prints a readable thread from a transcript
+docs/images/          README images and build.js, which draws them
+docs/decisions/       design decisions
+```
 
 ## Development
 
-```
-node --test scripts/
-claude plugin validate .
+```sh
+node --test scripts/          # transcript reader tests
+claude plugin validate .      # manifest checks
+node docs/images/build.js     # redraw the README images
 ```
 
-Design decisions are recorded in [docs/decisions](docs/decisions/).
+The images are hand-written SVG with a light grain texture and gentle motion. They stand still for anyone whose system asks for reduced motion. Design decisions are recorded in [docs/decisions](docs/decisions/).
