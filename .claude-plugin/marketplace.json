@@ -1,0 +1,14 @@
+{
+  "name": "session-handover",
+  "description": "Plugins by chanukawijeratna-ai.",
+  "owner": {
+    "name": "chanukawijeratna-ai"
+  },
+  "plugins": [
+    {
+      "name": "session-handover",
+      "source": "./",
+      "description": "Hand a long Claude Code session's work to a fresh session instead of compacting."
+    }
+  ]
+}

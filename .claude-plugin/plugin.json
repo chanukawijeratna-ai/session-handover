@@ -1,0 +1,8 @@
+{
+  "name": "session-handover",
+  "version": "0.1.0",
+  "description": "Hand a long Claude Code session's work to a fresh session instead of compacting. Retire the old session, pick up in a new one.",
+  "author": { "name": "chanukawijeratna-ai" },
+  "repository": "https://github.com/chanukawijeratna-ai/session-handover",
+  "keywords": ["handover", "session", "context", "compaction"]
+}
